@@ -1,0 +1,117 @@
+{
+  "next_change_id": 1798282800,
+  "markets": [
+    {
+      "league": "Conquerors of Wraeclast",
+      "market_id": "Metadata/Items/Currency/CurrencyModValues|Metadata/Items/Currency/CurrencyAddModToRare",
+      "market_pair": [
+        "Metadata/Items/Currency/CurrencyModValues",
+        "Metadata/Items/Currency/CurrencyAddModToRare"
+      ],
+      "volume_traded": {
+        "Metadata/Items/Currency/CurrencyModValues": 14019,
+        "Metadata/Items/Currency/CurrencyAddModToRare": 4880490
+      },
+      "lowest_stock": {
+        "Metadata/Items/Currency/CurrencyModValues": 403,
+        "Metadata/Items/Currency/CurrencyAddModToRare": 1164843
+      },
+      "highest_stock": {
+        "Metadata/Items/Currency/CurrencyModValues": 940,
+        "Metadata/Items/Currency/CurrencyAddModToRare": 1252447
+      },
+      "lowest_ratio": {
+        "Metadata/Items/Currency/CurrencyModValues": 1,
+        "Metadata/Items/Currency/CurrencyAddModToRare": 377
+      },
+      "highest_ratio": {
+        "Metadata/Items/Currency/CurrencyModValues": 1,
+        "Metadata/Items/Currency/CurrencyAddModToRare": 300
+      }
+    },
+    {
+      "league": "Conquerors of Wraeclast",
+      "market_id": "Metadata/Items/Currency/CurrencyAddModToRare2|Metadata/Items/Currency/CurrencyModValues",
+      "market_pair": [
+        "Metadata/Items/Currency/CurrencyAddModToRare2",
+        "Metadata/Items/Currency/CurrencyModValues"
+      ],
+      "volume_traded": {
+        "Metadata/Items/Currency/CurrencyAddModToRare2": 35239,
+        "Metadata/Items/Currency/CurrencyModValues": 647
+      },
+      "lowest_stock": {
+        "Metadata/Items/Currency/CurrencyAddModToRare2": 11891,
+        "Metadata/Items/Currency/CurrencyModValues": 55
+      },
+      "highest_stock": {
+        "Metadata/Items/Currency/CurrencyAddModToRare2": 21341,
+        "Metadata/Items/Currency/CurrencyModValues": 132
+      },
+      "lowest_ratio": {
+        "Metadata/Items/Currency/CurrencyAddModToRare2": 52,
+        "Metadata/Items/Currency/CurrencyModValues": 1
+      },
+      "highest_ratio": {
+        "Metadata/Items/Currency/CurrencyAddModToRare2": 77,
+        "Metadata/Items/Currency/CurrencyModValues": 1
+      }
+    },
+    {
+      "league": "Early Access",
+      "market_id": "Metadata/Items/Currency/CurrencyModValues|Metadata/Items/Currency/CurrencyAddModToRare",
+      "market_pair": [
+        "Metadata/Items/Currency/CurrencyModValues",
+        "Metadata/Items/Currency/CurrencyAddModToRare"
+      ],
+      "volume_traded": {
+        "Metadata/Items/Currency/CurrencyModValues": 3,
+        "Metadata/Items/Currency/CurrencyAddModToRare": 7199
+      },
+      "lowest_stock": {
+        "Metadata/Items/Currency/CurrencyModValues": 0,
+        "Metadata/Items/Currency/CurrencyAddModToRare": 1028019
+      },
+      "highest_stock": {
+        "Metadata/Items/Currency/CurrencyModValues": 1,
+        "Metadata/Items/Currency/CurrencyAddModToRare": 1029120
+      },
+      "lowest_ratio": {
+        "Metadata/Items/Currency/CurrencyModValues": 1,
+        "Metadata/Items/Currency/CurrencyAddModToRare": 4999
+      },
+      "highest_ratio": {
+        "Metadata/Items/Currency/CurrencyModValues": 1,
+        "Metadata/Items/Currency/CurrencyAddModToRare": 1100
+      }
+    },
+    {
+      "league": "Conquerors of Wraeclast",
+      "market_id": "Metadata/Items/SoulCores/RuneWardSpecial3|Metadata/Items/Currency/CurrencyRerollRare",
+      "market_pair": [
+        "Metadata/Items/SoulCores/RuneWardSpecial3",
+        "Metadata/Items/Currency/CurrencyRerollRare"
+      ],
+      "volume_traded": {
+        "Metadata/Items/SoulCores/RuneWardSpecial3": 16,
+        "Metadata/Items/Currency/CurrencyRerollRare": 16
+      },
+      "lowest_stock": {
+        "Metadata/Items/SoulCores/RuneWardSpecial3": 59,
+        "Metadata/Items/Currency/CurrencyRerollRare": 0
+      },
+      "highest_stock": {
+        "Metadata/Items/SoulCores/RuneWardSpecial3": 78,
+        "Metadata/Items/Currency/CurrencyRerollRare": 0
+      },
+      "lowest_ratio": {
+        "Metadata/Items/SoulCores/RuneWardSpecial3": 1,
+        "Metadata/Items/Currency/CurrencyRerollRare": 1
+      },
+      "highest_ratio": {
+        "Metadata/Items/SoulCores/RuneWardSpecial3": 1,
+        "Metadata/Items/Currency/CurrencyRerollRare": 1
+      }
+    }
+  ]
+}
