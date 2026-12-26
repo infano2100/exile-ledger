@@ -12,7 +12,7 @@
 
 - Next.js (App Router) แอปเดียว ทำทั้งหน้าเว็บ, API และงานดึงข้อมูล ใช้เวอร์ชัน stable ล่าสุด ณ Task 2
 - Docker Compose มี service เดียวคือ `app` ส่วน DB อยู่ที่ Neon
-- เปิดเฉพาะ `127.0.0.1` เพราะไม่มีระบบ login: ตอน dev ใช้ `next dev -H 127.0.0.1` ส่วน Docker ให้ `HOSTNAME=0.0.0.0` ใน container แล้ว publish port ที่ `127.0.0.1` เท่านั้น
+- เปิดเฉพาะ `127.0.0.1` เพราะไม่มีระบบ login: ตอน dev ใช้ `next dev -H 127.0.0.1`, production build นอก Docker ใช้ `next start -H 127.0.0.1` (ใส่ `-H` ไว้ใน npm script ทั้ง `dev` และ `start`) ส่วน Docker ให้ `HOSTNAME=0.0.0.0` ใน container แล้ว publish port ที่ `127.0.0.1` เท่านั้น
 - รันเป็น server ที่เปิดค้างไว้ process เดียว ไม่รองรับ serverless
 
 ### โครงสร้าง
@@ -88,6 +88,8 @@ CREATE TABLE price_hour (
 - กันการเริ่มตัวตั้งเวลาซ้ำด้วยตัวแปรใน `globalThis` (โหมด dev โหลดโค้ดใหม่ได้)
 - เอกสาร Next.js ไม่ได้กล่าวถึงการตั้งเวลาใน `register()` จึงต้องพิสูจน์ใน Task 5 ด้วย production build
 
+ลำดับในแต่ละรอบ:
+
 1. หา id ถัดไป = `hour_start` ล่าสุดใน DB + 1 ชม. ถ้ายังไม่มีข้อมูลใช้ `BACKFILL_START_ID`
 2. ถ้าชั่วโมงนั้นยังไม่จบ ให้หยุด
 3. เรียก API ถ้า `next_change_id` เท่ากับ id ที่ส่ง และ `markets` ว่าง แปลว่าถึงปลายแล้ว ให้หยุดโดยไม่บันทึก กรณีนี้ API ตอบ HTTP 404 และไม่ถือเป็น error
@@ -111,6 +113,8 @@ Neon หลับหลังว่าง 5 นาที ถ้ามีอะ�
 
 - โหลดข้อมูลทั้งลีกเข้า cache ครั้งเดียวตอนเริ่ม (ลีก 4 เดือนมีราว 2,900 แถว)
 - endpoint ทุกตัวอ่านจาก cache เท่านั้น
+- cache มีสถานะ `loading` หรือ `ready` เป็น `ready` เมื่อโหลดจาก DB สำเร็จ แม้ไม่มีแถวเลย จึงแยก "ยังโหลดไม่เสร็จ" ออกจาก "ไม่มีข้อมูล" ได้
+- โหลดไม่สำเร็จให้คงสถานะ `loading` แล้วลองใหม่แบบ exponential backoff ห่างกันไม่เกิน 5 นาที โดยไม่ต้องรอรอบรายชั่วโมง
 - เก็บ cache ใน `globalThis` เพราะเอกสาร Next.js ไม่รับประกันว่า `instrumentation` กับ route handler ใช้ module instance เดียวกัน
 - route handler ตั้ง `export const dynamic = 'force-dynamic'` เพื่อไม่ให้ Next.js คืนผลเก่า และไม่เปิด Cache Components
 - การ render หน้าเว็บห้าม query DB หน้าเว็บอ่านข้อมูลผ่าน `/api` เท่านั้น
@@ -120,6 +124,8 @@ Neon หลับหลังว่าง 5 นาที ถ้ามีอะ�
 แบบนี้ DB ตื่นชั่วโมงละครั้ง ประมาณ 15-20 CU-hours ต่อเดือน
 
 ## API
+
+ระหว่างที่ cache ยังเป็น `loading` ทั้ง `summary` และ `history` ตอบ HTTP 503 พร้อม header `Retry-After: 5` และ body `{ "status": "loading" }` (`range` ผิดยังตอบ 400) ส่วน `health` ตอบตามปกติ
 
 ### `GET /api/price/summary`
 
@@ -173,6 +179,7 @@ Neon หลับหลังว่าง 5 นาที ถ้ามีอะ�
 - ปุ่ม 24 ชม. / 7 วัน / ทั้งลีก
 - กราฟเส้น `connectNulls={false}` และ tooltip แสดงราคากับจำนวน Divine ที่แลก เพื่อให้เห็นชั่วโมงที่ปริมาณน้อย
 - ครบสถานะ loading, ไม่มีข้อมูล และเรียก API ไม่ได้
+- 503 ที่มี `status: "loading"` แสดงเป็น loading ไม่ใช่ error และลองใหม่ตาม `Retry-After`
 - ข้อความกำกับเรื่อง GGG ที่ท้ายหน้า (AC6)
 - โหลดใหม่ทุก 5 นาที
 
