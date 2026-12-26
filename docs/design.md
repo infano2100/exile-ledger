@@ -1,18 +1,29 @@
-# Exile Ledger: Design v0.1
+# Exile Ledger: Design v0.2
 
 สถานะ: รอรีวิว (มี 2 จุดให้เลือกในหัวข้อ "รอตัดสินใจ")
 
 ## ภาพรวม
 
-    GGG API --(ทุกชั่วโมง)--> api (NestJS) --> Neon (PostgreSQL)
+    GGG API --(ทุกชั่วโมง)--> app (Next.js) --> Neon (PostgreSQL)
                                  |
                                  +-- cache ในหน่วยความจำ
                                  |
-    browser --> web (nginx + React) --/api--> api
+    browser ---------------------+  หน้าเว็บ และ /api
 
-- Docker Compose มี 2 service คือ `api` และ `web` ส่วน DB อยู่ที่ Neon
-- เปิด port เฉพาะ `127.0.0.1` เพราะไม่มีระบบ login
-- Monorepo ใช้ npm workspaces: `apps/api`, `apps/web`
+- Next.js (App Router) แอปเดียว ทำทั้งหน้าเว็บ, API และงานดึงข้อมูล ใช้เวอร์ชัน stable ล่าสุด ณ Task 2
+- Docker Compose มี service เดียวคือ `app` ส่วน DB อยู่ที่ Neon
+- เปิดเฉพาะ `127.0.0.1` เพราะไม่มีระบบ login: ตอน dev ใช้ `next dev -H 127.0.0.1` ส่วน Docker ให้ `HOSTNAME=0.0.0.0` ใน container แล้ว publish port ที่ `127.0.0.1` เท่านั้น
+- รันเป็น server ที่เปิดค้างไว้ process เดียว ไม่รองรับ serverless
+
+### โครงสร้าง
+
+    src/app/                 หน้าเว็บ และ route handlers ใน app/api/
+    src/server/              logic เป็น TypeScript ธรรมดา ไม่ import Next.js
+    src/instrumentation.ts   ตรวจ config และเริ่มงานดึงข้อมูล
+
+### ทำไมเลือก Next.js (เปลี่ยนจาก NestJS + React/Vite เมื่อ 26 ธ.ค. 2026)
+
+แอปมีผู้ใช้คนเดียว หน้าเดียว และ API 3 ตัว แอปเดียวจึงดูแลง่ายกว่า สิ่งที่ต้องแลกคืองานเบื้องหลังและ cache ต้องจัดการเอง (ดูหัวข้อ "การดึงข้อมูล" และ "Cache และโควตา Neon")
 
 ## สิ่งที่พบจากข้อมูลจริง
 
@@ -70,6 +81,13 @@ CREATE TABLE price_hour (
 
 ทำงานเมื่อ process เริ่ม และทุกชั่วโมงที่นาที 5
 
+การเริ่มงาน:
+
+- `register()` ใน `instrumentation.ts` เริ่มงานเฉพาะเมื่อ `NEXT_RUNTIME === 'nodejs'`
+- ห้าม `await` การตามเก็บใน `register()` เพราะ server จะยังไม่รับ request จนกว่าฟังก์ชันนี้จะจบ
+- กันการเริ่มตัวตั้งเวลาซ้ำด้วยตัวแปรใน `globalThis` (โหมด dev โหลดโค้ดใหม่ได้)
+- เอกสาร Next.js ไม่ได้กล่าวถึงการตั้งเวลาใน `register()` จึงต้องพิสูจน์ใน Task 5 ด้วย production build
+
 1. หา id ถัดไป = `hour_start` ล่าสุดใน DB + 1 ชม. ถ้ายังไม่มีข้อมูลใช้ `BACKFILL_START_ID`
 2. ถ้าชั่วโมงนั้นยังไม่จบ ให้หยุด
 3. เรียก API ถ้า `next_change_id` เท่ากับ id ที่ส่ง และ `markets` ว่าง แปลว่าถึงปลายแล้ว ให้หยุดโดยไม่บันทึก กรณีนี้ API ตอบ HTTP 404 และไม่ถือเป็น error
@@ -93,6 +111,9 @@ Neon หลับหลังว่าง 5 นาที ถ้ามีอะ�
 
 - โหลดข้อมูลทั้งลีกเข้า cache ครั้งเดียวตอนเริ่ม (ลีก 4 เดือนมีราว 2,900 แถว)
 - endpoint ทุกตัวอ่านจาก cache เท่านั้น
+- เก็บ cache ใน `globalThis` เพราะเอกสาร Next.js ไม่รับประกันว่า `instrumentation` กับ route handler ใช้ module instance เดียวกัน
+- route handler ตั้ง `export const dynamic = 'force-dynamic'` เพื่อไม่ให้ Next.js คืนผลเก่า และไม่เปิด Cache Components
+- การ render หน้าเว็บห้าม query DB หน้าเว็บอ่านข้อมูลผ่าน `/api` เท่านั้น
 - `/api/health` ห้ามแตะ DB
 - pool ปิด connection ที่ว่างเร็ว และตั้ง connect timeout 15 วินาที เผื่อ DB เพิ่งตื่น
 
@@ -145,7 +166,7 @@ Neon หลับหลังว่าง 5 นาที ถ้ามีอะ�
 
 ## หน้าเว็บ
 
-หน้าเดียว ใช้ React 19, Vite, Ant Design 5, TanStack Query และ Recharts
+หน้าเดียว ใช้ React 19, Ant Design 5 (ผ่าน `@ant-design/nextjs-registry`), TanStack Query และ Recharts ส่วนที่โต้ตอบได้เป็น Client Component
 
 - ราคาล่าสุด, % 24 ชม. และเวลาข้อมูลตามเวลาไทย
 - แถบเตือนเมื่อ `isStale`
@@ -166,8 +187,12 @@ Neon หลับหลังว่าง 5 นาที ถ้ามีอะ�
 
 ค่าจริงอยู่ใน `.env` ซึ่งอยู่ใน `.gitignore` ส่วน `.env.example` ไม่มีความลับ
 
+- ตรวจ config ตอน server เริ่ม (`register()`) ไม่ใช่ตอน build: `npm run build` ต้องผ่านโดยไม่มีค่าลับ
+- `.dockerignore` ต้องกัน `.env` เพราะ standalone output คัดลอกไฟล์ `.env` ไปด้วย ค่าจริงส่งเข้า container ตอนรัน
+
 ## การทดสอบ
 
+- ใช้ Vitest โดยเทสต์ logic ใน `src/server/` และ route handlers โดยตรง
 - Unit: parser, สูตรราคา, การเติมชั่วโมงที่ขาด, `change24hPct`, `isStale`
 - Integration: การบันทึกซ้ำและตามเก็บ กับ PostgreSQL ใน container
 - เทสต์ห้ามเรียก GGG API จริงและห้ามใช้ Neon ให้ใช้ fixture ที่ตัดจาก response จริง
@@ -186,4 +211,4 @@ Neon หลับหลังว่าง 5 นาที ถ้ามีอะ�
 | ทางเลือก | ข้อดี | ข้อเสีย |
 |---|---|---|
 | **A. Drizzle (แนะนำ)** | เบา ใกล้ SQL, type ชัด, มี migration | อาจต้องเรียนรู้ใหม่ |
-| B. TypeORM | ตัวอย่างคู่กับ NestJS เยอะ | หนักเกินไปสำหรับตารางเดียว |
+| B. TypeORM | ใช้กันแพร่หลาย | หนักเกินไปสำหรับตารางเดียว |

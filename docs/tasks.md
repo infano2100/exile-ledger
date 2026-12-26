@@ -15,11 +15,11 @@
 
 ## [ ] Task 2: โครงโปรเจกต์
 
-- npm workspaces, NestJS, React + Vite, TypeScript strict, ESLint, test runner
-- `.gitignore`, `.env.example`, ตรวจ config ตอนเริ่ม
+- Next.js (App Router) แอปเดียว, TypeScript strict, ESLint, Vitest
+- `.gitignore`, `.env.example`, ตรวจ config ตอน server เริ่ม
 - `GET /api/health`
 
-**เสร็จเมื่อ:** คำสั่งทุกตัวใน `CLAUDE.md` รันผ่าน
+**เสร็จเมื่อ:** คำสั่งทุกตัวใน `CLAUDE.md` รันผ่าน, `build` ผ่านโดยไม่มีค่าลับ และ `dev` ฟังเฉพาะ `127.0.0.1`
 
 ## [ ] Task 3: ตัวเรียก API และ parser
 
@@ -36,15 +36,15 @@
 
 ## [ ] Task 5: ดึงข้อมูลและตามเก็บ
 
-- ลำดับงานตาม `design.md`, ตั้งเวลา, กันรอบซ้อน, cache
+- ลำดับงานตาม `design.md`, ตั้งเวลาผ่าน `instrumentation.ts`, กันรอบซ้อน, cache ใน `globalThis`
 
-**เสร็จเมื่อ:** มีเทสต์ AC2 และ AC4 รวมถึงกรณีเขียน DB ไม่สำเร็จแล้ว cache ไม่เปลี่ยน และรอบถัดไปดึงชั่วโมงเดิมใหม่
+**เสร็จเมื่อ:** มีเทสต์ AC2 และ AC4 รวมถึงกรณีเขียน DB ไม่สำเร็จแล้ว cache ไม่เปลี่ยน และรอบถัดไปดึงชั่วโมงเดิมใหม่ และตรวจบน production build แล้วว่าตัวตั้งเวลาเริ่มครั้งเดียว
 
 ## [ ] Task 6: Price API
 
-- `summary` และ `history` อ่านจาก cache
+- route handlers `summary` และ `history` อ่านจาก cache
 
-**เสร็จเมื่อ:** มีเทสต์ช่องว่าง (AC3), `isStale` ที่ขอบ 3 ชม. (AC5), ไม่มีข้อมูล และ `range` ผิด
+**เสร็จเมื่อ:** มีเทสต์ช่องว่าง (AC3), `isStale` ที่ขอบ 3 ชม. (AC5), ไม่มีข้อมูล และ `range` ผิด และตรวจบน production build แล้วว่า route เห็น cache ที่งานดึงข้อมูลอัปเดต
 
 ## [ ] Task 7: หน้าเว็บ
 
@@ -52,7 +52,7 @@
 
 ## [ ] Task 8: Docker Compose
 
-- `api` และ `web`, health check ที่ไม่แตะ DB, เปิดเฉพาะ `127.0.0.1`
+- service `app` เดียว (standalone output), `.dockerignore`, health check ที่ไม่แตะ DB, เปิดเฉพาะ `127.0.0.1`
 
 **เสร็จเมื่อ:** clone ใหม่ ใส่ `.env` แล้ว `docker compose up` ใช้งานได้ ปิด 2 ชม. แล้วเปิดใหม่ข้อมูลกลับมาครบ
 
