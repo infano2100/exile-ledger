@@ -1,0 +1,67 @@
+# Exile Ledger: Tasks
+
+หนึ่ง task = หนึ่ง branch = หนึ่ง PR ทำตามลำดับ และหยุดให้รีวิวหลังจบแต่ละ task
+
+## [ ] Task 1: พิสูจน์ข้อมูลจริง
+
+สคริปต์ `scripts/probe.mjs` ใช้ Node อย่างเดียว ไม่มี dependency
+
+- ดึง 1 ชั่วโมงของลีกปัจจุบัน แล้วพิมพ์ชื่อลีกทั้งหมด, แถว Divine/Exalted, ราคาที่คำนวณได้, ขนาด response และ header `X-Rate-Limit-*`
+- เทียบราคากับในเกมหรือ poe.ninja ว่าใกล้เคียงกัน
+- ตรวจว่า id คือเวลาเริ่มของชั่วโมง
+- ตัด response จริงเป็น fixture ขนาดเล็ก มี Greater Exalted, ลีกอื่น และแถวที่ต้องการ
+
+**เสร็จเมื่อ:** หัวข้อ "ยังไม่ยืนยัน" ใน `design.md` มีคำตอบ ถ้าไม่ตรงกับ design ให้หยุดและแก้ design ก่อน
+
+## [ ] Task 2: โครงโปรเจกต์
+
+- npm workspaces, NestJS, React + Vite, TypeScript strict, ESLint, test runner
+- `.gitignore`, `.env.example`, ตรวจ config ตอนเริ่ม
+- `GET /api/health`
+
+**เสร็จเมื่อ:** คำสั่งทุกตัวใน `CLAUDE.md` รันผ่าน
+
+## [ ] Task 3: ตัวเรียก API และ parser
+
+- client พร้อม User-Agent, timeout, retry และ `Retry-After`
+- ตรวจ response ด้วย Zod แล้วแปลงเป็น volume ของ Divine และ Exalted
+
+**เสร็จเมื่อ:** มีเทสต์ครบ: เจอแถว, ไม่เจอแถว, สลับลำดับคู่, ไม่ปน Greater Exalted, ไม่ปนลีกอื่น, 429, 5xx, JSON ผิดรูปแบบ
+
+## [ ] Task 4: Database
+
+- schema, migration และ repository (upsert, หาชั่วโมงล่าสุด, โหลดทั้งลีก)
+
+**เสร็จเมื่อ:** บันทึกชั่วโมงเดิมสองครั้งแล้วมีแถวเดียว (AC1) โดยทดสอบกับ PostgreSQL ใน container
+
+## [ ] Task 5: ดึงข้อมูลและตามเก็บ
+
+- ลำดับงานตาม `design.md`, ตั้งเวลา, กันรอบซ้อน, cache
+
+**เสร็จเมื่อ:** มีเทสต์ AC2 และ AC4 รวมถึงกรณีเขียน DB ไม่สำเร็จแล้ว cache ไม่เปลี่ยน และรอบถัดไปดึงชั่วโมงเดิมใหม่
+
+## [ ] Task 6: Price API
+
+- `summary` และ `history` อ่านจาก cache
+
+**เสร็จเมื่อ:** มีเทสต์ช่องว่าง (AC3), `isStale` ที่ขอบ 3 ชม. (AC5), ไม่มีข้อมูล และ `range` ผิด
+
+## [ ] Task 7: หน้าเว็บ
+
+**เสร็จเมื่อ:** AC3, AC5, AC6 เห็นได้บนหน้าจอ และครบทุกสถานะตาม `design.md`
+
+## [ ] Task 8: Docker Compose
+
+- `api` และ `web`, health check ที่ไม่แตะ DB, เปิดเฉพาะ `127.0.0.1`
+
+**เสร็จเมื่อ:** clone ใหม่ ใส่ `.env` แล้ว `docker compose up` ใช้งานได้ ปิด 2 ชม. แล้วเปิดใหม่ข้อมูลกลับมาครบ
+
+## [ ] Task 9: CI
+
+- lint, typecheck, test และ build ทุก PR โดยไม่ใช้ secret
+
+**เสร็จเมื่อ:** PR ที่เทสต์พังถูกกันไม่ให้ merge
+
+## บันทึกสำหรับ Retro
+
+หลังจบแต่ละ task จดสั้นๆ: เวลาที่ใช้, จำนวนรอบที่ต้องแก้, สิ่งที่ spec หรือ design ตกหล่น

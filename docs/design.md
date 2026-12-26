@@ -1,0 +1,184 @@
+# Exile Ledger: Design v0.1
+
+สถานะ: รอรีวิว (มี 2 จุดให้เลือกในหัวข้อ "รอตัดสินใจ")
+
+## ภาพรวม
+
+    GGG API --(ทุกชั่วโมง)--> api (NestJS) --> Neon (PostgreSQL)
+                                 |
+                                 +-- cache ในหน่วยความจำ
+                                 |
+    browser --> web (nginx + React) --/api--> api
+
+- Docker Compose มี 2 service คือ `api` และ `web` ส่วน DB อยู่ที่ Neon
+- เปิด port เฉพาะ `127.0.0.1` เพราะไม่มีระบบ login
+- Monorepo ใช้ npm workspaces: `apps/api`, `apps/web`
+
+## สิ่งที่พบจากข้อมูลจริง
+
+ตรวจเมื่อ 26 ธ.ค. 2026 จากชั่วโมง `1798272000` (26 ธ.ค. 08:00 UTC)
+
+| เรื่อง | ผล |
+|---|---|
+| URL | `https://web.poecdn.com/api/currency-exchange/poe2/<id>` |
+| ค่า `league` | `Conquerors of Wraeclast` |
+| Divine Orb | `Metadata/Items/Currency/CurrencyModValues` |
+| Exalted Orb | `Metadata/Items/Currency/CurrencyAddModToRare` |
+| ขนาด | ราว 3.5 MB ต่อชั่วโมง เพราะรวมทุกลีกและทุกคู่ |
+| `next_change_id` | id + 3600 |
+| ไม่ส่ง id | ได้ชั่วโมงแรกของประวัติ (ธ.ค. 2024) ซึ่งว่างเปล่า |
+
+ข้อควรระวัง:
+
+- **ต้องเทียบ ID แบบตรงตัว** เพราะ Greater Exalted Orb คือ `CurrencyAddModToRare2` ถ้าใช้ `startsWith` หรือ `includes` จะปนกัน
+- **ต้องเทียบชื่อลีกแบบตรงตัว** เพราะ response เดียวมีหลายลีก
+- **ห้ามพึ่งลำดับใน `market_pair`** ให้อ่าน volume ด้วย item ID
+
+ยังไม่ยืนยัน (ตรวจใน Task 1):
+
+- แถว Divine/Exalted ของลีกปัจจุบัน เพราะตรวจได้เพียงบางส่วนของ response
+- id หมายถึงเวลาเริ่มของชั่วโมงข้อมูล (สมมติฐานที่ใช้อยู่)
+- response เมื่อขอ id ที่ถูกลบไปแล้ว
+
+## Database
+
+ตารางเดียว:
+
+```sql
+CREATE TABLE price_hour (
+  league         text        NOT NULL,
+  hour_start     timestamptz NOT NULL,
+  divine_volume  bigint      NOT NULL CHECK (divine_volume >= 0),
+  exalted_volume bigint      NOT NULL CHECK (exalted_volume >= 0),
+  fetched_at     timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (league, hour_start)
+);
+```
+
+- **เก็บ volume ไม่เก็บราคา** ราคาคำนวณได้เสมอ และเปลี่ยนสูตรภายหลังได้โดยไม่ต้องดึงใหม่
+- **ชั่วโมงที่ดึงแล้วแต่ไม่มีการแลก** บันทึก volume เป็น 0 ราคาเป็น `null`
+- **ชั่วโมงที่ยังไม่ได้ดึง** ไม่มีแถว จึงแยกจากกรณีข้างบนได้
+- `INSERT ... ON CONFLICT (league, hour_start) DO UPDATE` ทำให้ดึงซ้ำได้ (AC1)
+- ไม่เก็บ JSON ดิบ เพราะ 3.5 MB ต่อชั่วโมงจะทำให้ 1 GB เต็มในราว 12 วัน
+
+## การดึงข้อมูล
+
+ทำงานเมื่อ process เริ่ม และทุกชั่วโมงที่นาที 5
+
+1. หา id ถัดไป = `hour_start` ล่าสุดใน DB + 1 ชม. ถ้ายังไม่มีข้อมูลใช้ `BACKFILL_START_ID`
+2. ถ้าชั่วโมงนั้นยังไม่จบ ให้หยุด
+3. เรียก API ถ้า `next_change_id` เท่ากับ id ที่ส่ง แปลว่าถึงปลายแล้ว ให้หยุดโดยไม่บันทึก
+4. หาแถวที่ลีกและคู่ตรงกัน ถ้าไม่มีให้ใช้ volume 0
+5. บันทึก DB สำเร็จแล้วค่อยอัปเดต cache
+6. ไปต่อที่ `next_change_id` โดยเว้นอย่างน้อย 2 วินาทีต่อ request
+
+กติกา:
+
+- ถ้า `next_change_id` ข้ามไปเกิน 1 ชม. ให้ทำตาม และเขียน log warning ช่วงที่หายจะเป็นช่องว่างในกราฟ
+- 429: รอตาม `Retry-After` / 5xx หรือ timeout: ลองใหม่ 3 ครั้งแบบ exponential backoff แล้วรอรอบถัดไป (AC4)
+- 4xx อื่น: ไม่ลองซ้ำ เขียน log error
+- response ผิดรูปแบบ (ตรวจด้วย Zod): ไม่บันทึก ไม่ข้ามชั่วโมง
+- มี flag กันรอบซ้อนกัน
+
+ถ้าลีกหายไปจาก response ทั้งหมด ให้เขียน log warning เพราะอาจตั้งชื่อลีกผิดหรือลีกจบแล้ว
+
+## Cache และโควตา Neon
+
+Neon หลับหลังว่าง 5 นาที ถ้ามีอะไรแตะ DB ตลอด compute 0.25 CU จะใช้ราว 180 CU-hours ต่อเดือน ซึ่งเกินโควตา 100
+
+- โหลดข้อมูลทั้งลีกเข้า cache ครั้งเดียวตอนเริ่ม (ลีก 4 เดือนมีราว 2,900 แถว)
+- endpoint ทุกตัวอ่านจาก cache เท่านั้น
+- `/api/health` ห้ามแตะ DB
+- pool ปิด connection ที่ว่างเร็ว และตั้ง connect timeout 15 วินาที เผื่อ DB เพิ่งตื่น
+
+แบบนี้ DB ตื่นชั่วโมงละครั้ง ประมาณ 15-20 CU-hours ต่อเดือน
+
+## API
+
+### `GET /api/price/summary`
+
+```json
+{
+  "league": "Conquerors of Wraeclast",
+  "price": 386.42,
+  "priceHour": "2026-12-26T08:00:00Z",
+  "change24hPct": -2.15,
+  "divineVolume": 1200,
+  "exaltedVolume": 463704,
+  "dataThrough": "2026-12-26T09:00:00Z",
+  "isStale": false
+}
+```
+
+ตัวเลขข้างบนเป็นตัวอย่าง
+
+- `price` มาจากชั่วโมงล่าสุดที่มีการแลก
+- `change24hPct` เทียบกับ 24 ชม. ก่อน `priceHour` ถ้าชั่วโมงนั้นไม่มีราคา ให้ย้อนหาได้อีก 3 ชม. ถ้ายังไม่มีคืน `null`
+- `dataThrough` คือเวลาสิ้นสุดของชั่วโมงล่าสุดที่ดึงแล้ว
+- `isStale` เป็นจริงเมื่อเวลาปัจจุบันเกิน `dataThrough` มากกว่า 3 ชม. (AC5)
+- ยังไม่มีข้อมูล: ตอบ 200 โดย field ข้อมูลเป็น `null` และ `isStale: true`
+
+### `GET /api/price/history?range=24h|7d|league`
+
+```json
+{
+  "range": "24h",
+  "points": [
+    { "hour": "2026-12-26T07:00:00Z", "price": 389.1, "divineVolume": 980 },
+    { "hour": "2026-12-26T08:00:00Z", "price": null, "divineVolume": 0 }
+  ]
+}
+```
+
+- คืนครบทุกชั่วโมงในช่วง ชั่วโมงที่ขาดหรือไม่มีการแลกเป็น `null` (AC3)
+- ช่วงนับย้อนจาก `dataThrough`
+- `range` ผิดตอบ 400
+
+### `GET /api/health`
+
+ตอบ `{ "status": "ok" }`
+
+## หน้าเว็บ
+
+หน้าเดียว ใช้ React 19, Vite, Ant Design 5, TanStack Query และ Recharts
+
+- ราคาล่าสุด, % 24 ชม. และเวลาข้อมูลตามเวลาไทย
+- แถบเตือนเมื่อ `isStale`
+- ปุ่ม 24 ชม. / 7 วัน / ทั้งลีก
+- กราฟเส้น `connectNulls={false}` และ tooltip แสดงราคากับจำนวน Divine ที่แลก เพื่อให้เห็นชั่วโมงที่ปริมาณน้อย
+- ครบสถานะ loading, ไม่มีข้อมูล และเรียก API ไม่ได้
+- ข้อความกำกับเรื่อง GGG ที่ท้ายหน้า (AC6)
+- โหลดใหม่ทุก 5 นาที
+
+## Config
+
+| ตัวแปร | ค่า |
+|---|---|
+| `DATABASE_URL` | connection string จาก Neon (ความลับ) |
+| `LEAGUE_NAME` | `Conquerors of Wraeclast` |
+| `BACKFILL_START_ID` | `1797015600` (ลีกเริ่ม 11 ธ.ค. 2026 19:00 UTC) |
+| `CONTACT_EMAIL` | ใส่ใน User-Agent |
+
+ค่าจริงอยู่ใน `.env` ซึ่งอยู่ใน `.gitignore` ส่วน `.env.example` ไม่มีความลับ
+
+## การทดสอบ
+
+- Unit: parser, สูตรราคา, การเติมชั่วโมงที่ขาด, `change24hPct`, `isStale`
+- Integration: การบันทึกซ้ำและตามเก็บ กับ PostgreSQL ใน container
+- เทสต์ห้ามเรียก GGG API จริงและห้ามใช้ Neon ให้ใช้ fixture ที่ตัดจาก response จริง
+
+## รอตัดสินใจ
+
+### D1: ดึงย้อนหลังแค่ไหนตอนเริ่มครั้งแรก
+
+| ทางเลือก | ข้อดี | ข้อเสีย |
+|---|---|---|
+| **A. ตั้งแต่ลีกเริ่ม (แนะนำ)** | กราฟ "ทั้งลีก" ครบ และเก็บไว้ก่อน GGG อาจลบ | ครั้งแรกมีราว 350 request ข้อมูลหลังแตก JSON ราว 1.2 GB |
+| B. ย้อน 7 วัน | เร็วกว่าราวครึ่งหนึ่ง | กราฟทั้งลีกไม่ครบ |
+
+### D2: เครื่องมือจัดการ DB
+
+| ทางเลือก | ข้อดี | ข้อเสีย |
+|---|---|---|
+| **A. Drizzle (แนะนำ)** | เบา ใกล้ SQL, type ชัด, มี migration | อาจต้องเรียนรู้ใหม่ |
+| B. TypeORM | ตัวอย่างคู่กับ NestJS เยอะ | หนักเกินไปสำหรับตารางเดียว |
