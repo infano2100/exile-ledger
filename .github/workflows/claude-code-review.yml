@@ -1,0 +1,61 @@
+name: Claude Code Review
+
+on:
+  pull_request:
+    types: [opened, synchronize, ready_for_review, reopened]
+
+# A new push cancels the review of the previous one.
+concurrency:
+  group: claude-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+
+      - uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            REPO: ${{ github.repository }}
+            PR NUMBER: ${{ github.event.pull_request.number }}
+
+            You are the reviewer. Another agent wrote this code. Do not edit files,
+            do not push commits, and do not approve the PR. A human decides on merge.
+
+            First read CLAUDE.md, docs/spec.md, docs/design.md and docs/tasks.md.
+            Then read the PR with `gh pr view` and `gh pr diff`, including existing
+            comments, and open the surrounding code where the diff is not enough.
+
+            Check, in this order:
+            1. Which task in docs/tasks.md this PR belongs to, and whether its
+               "done when" conditions are really met. Flag work outside that task.
+            2. Bugs: item ID or league matching that is not exact, a missing price
+               turned into 0, UTC/Thai time mix-ups, swallowed errors, skipped hours.
+            3. Rules in CLAUDE.md: endpoints or health checks that query the DB,
+               ignored Retry-After, secrets in code or logs.
+            4. Tests that would still pass if the code were wrong.
+
+            Report only problems you have confirmed in the code. Skip style and
+            formatting; the linter handles those. Do not repeat a point that an
+            existing comment already makes.
+
+            Post each problem as an inline comment: what breaks, with which input,
+            and a suggested fix. Start it with [must-fix] or [should-fix].
+            Finish with one summary comment using `gh pr comment`: the task number,
+            conditions met or not met, and the number of problems found. If there
+            are none, say so and list what you checked.
+            Write all comments in Thai; keep code and technical terms in English.
+          claude_args: |
+            --max-turns 40
+            --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*)"
