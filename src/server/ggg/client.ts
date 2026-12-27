@@ -7,6 +7,7 @@ const MIN_GAP_MS = 2000;
 const TIMEOUT_MS = 30_000;
 const BACKOFF_MS = [2000, 4000, 8000];
 const MAX_RATE_LIMIT_RETRIES = 3;
+const DEFAULT_RETRY_AFTER_SECONDS = 60;
 
 export type FetchHourResult =
   | { kind: 'data'; nextChangeId: number; markets: Market[] }
@@ -75,10 +76,14 @@ export function createGggClient(options: GggClientOptions): GggClient {
       const { response, body } = sent;
       const { status } = response;
 
+      const retryAfter = retryAfterSeconds(response.headers, now());
+
       if (status === 429) {
-        holdFor(retryAfterSeconds(response.headers, now()) * 1000);
+        holdFor((retryAfter ?? DEFAULT_RETRY_AFTER_SECONDS) * 1000);
         if (rateLimited++ < MAX_RATE_LIMIT_RETRIES) continue;
       } else if (status >= 500) {
+        // holdFor keeps the longer of Retry-After and the backoff.
+        holdFor((retryAfter ?? 0) * 1000);
         const backoff = BACKOFF_MS[failures++];
         if (backoff !== undefined) {
           holdFor(backoff);

@@ -25,8 +25,12 @@ describe('retryAfterSeconds', () => {
     ['10', 10],
     ['Sat, 26 Dec 2026 10:00:30 GMT', 30],
     ['Sat, 26 Dec 2026 09:00:00 GMT', 0],
-    ['soon', 60],
+    ['soon', undefined],
   ])('reads %j', (value, expected) => {
     expect(retryAfterSeconds(new Headers({ 'Retry-After': value }), now)).toBe(expected);
+  });
+
+  it('is undefined without the header', () => {
+    expect(retryAfterSeconds(new Headers(), now)).toBeUndefined();
   });
 });

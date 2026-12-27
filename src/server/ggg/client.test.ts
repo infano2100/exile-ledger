@@ -112,6 +112,27 @@ describe('fetchHour', () => {
     expect(fetch).toHaveBeenCalledTimes(4);
   });
 
+  it.each([
+    ['longer than the backoff', '120', 120_000],
+    ['shorter than the backoff', '1', 2000],
+    ['unreadable', 'soon', 2000],
+  ])('waits for the longer time on 5xx when Retry-After is %s', async (_name, value, expected) => {
+    const { client, sleeps } = setup(reply(503, '', { 'Retry-After': value }), ok());
+
+    expect(await client.fetchHour(ID)).toMatchObject({ kind: 'data' });
+    expect(sleeps).toEqual([expected]);
+  });
+
+  it('still honours Retry-After of the last 5xx on the next call', async () => {
+    const down = () => reply(503, '', { 'Retry-After': '120' });
+    const { client, sleeps } = setup(down(), down(), down(), down(), ok());
+
+    expect(await client.fetchHour(ID)).toMatchObject({ kind: 'error', status: 503 });
+    await client.fetchHour(ID);
+
+    expect(sleeps).toEqual([120_000, 120_000, 120_000, 120_000]);
+  });
+
   it('retries timeouts and reports a network error when they persist', async () => {
     const { client, fetch } = setup(timeout(), timeout(), timeout(), timeout());
 
