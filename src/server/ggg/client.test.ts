@@ -112,6 +112,35 @@ describe('fetchHour', () => {
     expect(fetch).toHaveBeenCalledTimes(4);
   });
 
+  it('waits for Retry-After on 5xx when it is longer than the backoff', async () => {
+    const { client, sleeps } = setup(reply(503, '', { 'Retry-After': '120' }), ok());
+
+    expect(await client.fetchHour(ID)).toMatchObject({ kind: 'data' });
+    expect(sleeps).toEqual([120_000]);
+  });
+
+  // The second backoff (4 s) exceeds the minimum gap, so it shows the backoff is applied.
+  it.each([
+    ['shorter than the backoff', '1'],
+    ['unreadable', 'soon'],
+  ])('keeps the backoff on 5xx when Retry-After is %s', async (_name, value) => {
+    const down = () => reply(503, '', { 'Retry-After': value });
+    const { client, sleeps } = setup(down(), down(), ok());
+
+    expect(await client.fetchHour(ID)).toMatchObject({ kind: 'data' });
+    expect(sleeps).toEqual([2000, 4000]);
+  });
+
+  it('still honours Retry-After of the last 5xx on the next call', async () => {
+    const down = () => reply(503, '', { 'Retry-After': '120' });
+    const { client, sleeps } = setup(down(), down(), down(), down(), ok());
+
+    expect(await client.fetchHour(ID)).toMatchObject({ kind: 'error', status: 503 });
+    await client.fetchHour(ID);
+
+    expect(sleeps).toEqual([120_000, 120_000, 120_000, 120_000]);
+  });
+
   it('retries timeouts and reports a network error when they persist', async () => {
     const { client, fetch } = setup(timeout(), timeout(), timeout(), timeout());
 

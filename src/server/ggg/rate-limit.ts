@@ -1,5 +1,3 @@
-const DEFAULT_RETRY_AFTER_SECONDS = 60;
-
 function parseWindows(value: string | null): number[][] {
   if (!value) return [];
   return value.split(',').map((window) => window.trim().split(':').map(Number));
@@ -23,12 +21,12 @@ export function rateLimitWaitSeconds(headers: Headers): number {
   return wait;
 }
 
-/** Retry-After of a 429, as seconds or an HTTP date. */
-export function retryAfterSeconds(headers: Headers, nowMs: number): number {
+/** Retry-After as seconds or an HTTP date; undefined when absent or unreadable. */
+export function retryAfterSeconds(headers: Headers, nowMs: number): number | undefined {
   const value = headers.get('retry-after')?.trim();
-  if (!value) return DEFAULT_RETRY_AFTER_SECONDS;
+  if (!value) return undefined;
   if (/^\d+$/.test(value)) return Number(value);
   const date = Date.parse(value);
-  if (Number.isNaN(date)) return DEFAULT_RETRY_AFTER_SECONDS;
+  if (Number.isNaN(date)) return undefined;
   return Math.max(0, Math.ceil((date - nowMs) / 1000));
 }
