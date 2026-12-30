@@ -29,6 +29,13 @@
     npm test
     npm run build
 
+ใช้ได้หลังจบ Task 4 (ต้องเปิด Docker Desktop)
+
+    npm run test:db:up    # เปิด PostgreSQL สำหรับเทสต์
+    npm run test:db
+    npm run test:db:down
+    npm run db:migrate    # เขียนลง DB ใน .env ให้ผู้ใช้เป็นคนรัน
+
 ## กฎที่ห้ามพลาด
 
 - เทียบ item ID และชื่อลีกแบบตรงตัวเท่านั้น (`CurrencyAddModToRare2` เป็นคนละชิ้นกับ Exalted Orb)

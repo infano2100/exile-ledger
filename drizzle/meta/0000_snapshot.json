@@ -1,0 +1,80 @@
+{
+  "id": "e2cd9b0e-1fff-4322-bc27-753cff54eec1",
+  "prevId": "00000000-0000-0000-0000-000000000000",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.price_hour": {
+      "name": "price_hour",
+      "schema": "",
+      "columns": {
+        "league": {
+          "name": "league",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "hour_start": {
+          "name": "hour_start",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "divine_volume": {
+          "name": "divine_volume",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "exalted_volume": {
+          "name": "exalted_volume",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fetched_at": {
+          "name": "fetched_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "price_hour_league_hour_start_pk": {
+          "name": "price_hour_league_hour_start_pk",
+          "columns": [
+            "league",
+            "hour_start"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "price_hour_divine_volume_check": {
+          "name": "price_hour_divine_volume_check",
+          "value": "\"price_hour\".\"divine_volume\" >= 0"
+        },
+        "price_hour_exalted_volume_check": {
+          "name": "price_hour_exalted_volume_check",
+          "value": "\"price_hour\".\"exalted_volume\" >= 0"
+        }
+      },
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}
