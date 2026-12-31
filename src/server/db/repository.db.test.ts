@@ -77,14 +77,26 @@ describe('price repository', () => {
     expect(await repository.loadLeague('Standard')).toEqual([]);
   });
 
-  it('keeps the instant in UTC whatever the time zone of the session', async () => {
-    await repository.upsert(row({ hourStart: new Date('2026-12-26T17:00:00+07:00') }));
+  it('keeps the instant in UTC when the session is not in UTC', async () => {
+    const bangkokUrl = new URL(url);
+    bangkokUrl.searchParams.set('options', '-c timezone=Asia/Bangkok');
+    const bangkok = createDatabase(bangkokUrl.toString());
 
-    const stored = await db.execute(
-      sql`SELECT to_char(hour_start AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI') AS utc FROM price_hour`,
-    );
-    expect(stored.rows).toEqual([{ utc: '2026-12-26 10:00' }]);
-    expect(await repository.latestHour(LEAGUE)).toEqual(HOUR);
+    try {
+      const zone = await bangkok.db.execute(sql`SELECT current_setting('TimeZone') AS zone`);
+      expect(zone.rows).toEqual([{ zone: 'Asia/Bangkok' }]);
+
+      const local = createPriceRepository(bangkok.db);
+      await local.upsert(row({ hourStart: new Date('2026-12-26T17:00:00+07:00') }));
+
+      const stored = await bangkok.db.execute(
+        sql`SELECT to_char(hour_start AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI') AS utc FROM price_hour`,
+      );
+      expect(stored.rows).toEqual([{ utc: '2026-12-26 10:00' }]);
+      expect(await local.latestHour(LEAGUE)).toEqual(HOUR);
+    } finally {
+      await bangkok.close();
+    }
   });
 
   it.each([
